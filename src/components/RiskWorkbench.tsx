@@ -65,10 +65,11 @@ export default function RiskWorkbench() {
     return () => window.removeEventListener('popstate', restoreSelection);
   }, []);
 
-  function select(next: NodeId) {
-    if (next === id) return;
-    setSelection({ id: next, explore });
-    if (explore) updateNodeUrl(next);
+  function select(next: NodeId, openExplore = false) {
+    const nextExplore = explore || openExplore;
+    if (next === id && nextExplore === explore) return;
+    setSelection({ id: next, explore: nextExplore });
+    if (nextExplore) updateNodeUrl(next);
   }
 
   function toggleExplore() {
@@ -82,7 +83,7 @@ export default function RiskWorkbench() {
   }
 
   function onGraphKey(e: KeyboardEvent<HTMLDivElement>) {
-    if (!explore || !(e.target instanceof HTMLButtonElement)) return;
+    if (!(e.target instanceof HTMLButtonElement)) return;
     let next: Node | undefined;
     if (e.key === 'Home') next = RISK_NODES[0];
     else if (e.key === 'End') next = RISK_NODES[RISK_NODES.length - 1];
@@ -111,9 +112,9 @@ export default function RiskWorkbench() {
   return (
     <section className="section workbench" id="pipeline" aria-labelledby="risk-map-title">
       <div className="section__head">
-        <p className="kicker">01 / PIPELINE</p>
-        <h2 id="risk-map-title">一次风险检查怎么走</h2>
-        <p className="section__intro">这笔示例请求未命中黑名单，进入常规检查。跟着它看低模型分会不会改变最终结果。</p>
+        <p className="kicker">03 / HAPPY PATH &amp; WORKBENCH</p>
+        <h2 id="risk-map-title">一笔医保结算，怎么从入口走到出口</h2>
+        <p className="section__intro">先沿 3 个关键节点顺完主链路，再点击任意系统节点核对示例请求在每一步的真实源码与落库边界。</p>
       </div>
       <div className="workbench__head">
         <span className="workbench__label">FEATURED SYSTEM / RISK DECISION</span>
@@ -168,17 +169,11 @@ export default function RiskWorkbench() {
                   <Fragment key={node.id}>
                     {MOBILE_STAGES[node.id] && <p className="risk-graph__stage risk-graph__branch">{MOBILE_STAGES[node.id]}</p>}
                     <div className="risk-node" style={{ '--risk-row': node.row, '--risk-col': node.col } as CSSProperties}>
-                      {explore ? (
-                        <button type="button" className={`risk-node__tile${id === node.id ? ' is-selected' : ''}`} data-node={node.id}
-                          aria-pressed={id === node.id} aria-controls="risk-inspector" tabIndex={id === node.id ? 0 : -1}
-                          onClick={() => select(node.id)} onFocus={() => select(node.id)}>
-                          <strong>{node.title}</strong><small>{node.tag}</small>
-                        </button>
-                      ) : (
-                        <div className={`risk-node__tile${id === node.id ? ' is-selected' : ''}`}>
-                          <strong>{node.title}</strong><small>{node.tag}</small>
-                        </div>
-                      )}
+                      <button type="button" className={`risk-node__tile${id === node.id ? ' is-selected' : ''}`} data-node={node.id}
+                        aria-pressed={id === node.id} aria-controls="risk-inspector" tabIndex={id === node.id ? 0 : -1}
+                        onClick={() => select(node.id, true)} onFocus={() => select(node.id)}>
+                        <strong>{node.title}</strong><small>{node.tag}</small>
+                      </button>
                       {explore && id === node.id && <a className="risk-details" href="#risk-inspector">查看详情 <span aria-hidden="true">↓</span></a>}
                     </div>
                   </Fragment>
@@ -186,7 +181,7 @@ export default function RiskWorkbench() {
               </div>
             ))}
           </div>
-          <p className="map__help">{explore ? '选择节点查看详情，方向键可切换节点' : '沿推荐路径阅读，或开启自由探索'}</p>
+          <p className="map__help">点击任意节点查看详情，方向键可切换节点</p>
         </div>
         <aside className="inspector" id="risk-inspector" tabIndex={-1} aria-labelledby="risk-node-title">
           <div className="inspector__head"><span>NODE DETAILS</span><span className="selected">{selected.tag}</span></div>

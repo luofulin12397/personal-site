@@ -1,50 +1,55 @@
 // 二层内容。节点名、边、条件分叉、权限语义都对照过 self/public/knowledge-base 源码。
 // 9 个视图节点合并展示 12 个真实图节点（02–03 / 05–06 / 08–09 各占一格）。
 
+import type {
+  CaseBoundaryCard,
+  CaseConstraint,
+  CaseEvolution,
+  CaseFallback,
+  CaseSourceLink,
+} from '../components/CaseBlocks';
 import { GH } from './home';
 
 const RAG_BLOB = `${GH}/self/blob/main/public/knowledge-base/ai_rag_knowbase-master`;
 export const RAG_ROOT = `${GH}/self/tree/main/public/knowledge-base`;
 
-export const CASE_HERO = {
-  crumb: '02 项目拆解 / knowledge-base',
-  title: ['一次提问，', '要过几道门。'],
-  lede: 'knowledge-base 是带权限的 RAG 知识库。这一页只讲两件事：它怎么分块、怎么连起来，以及为什么偏偏在这几个地方设了门。没有性能数字，因为没用固定评估集测过。',
-  meta: '143 个文件 · 12,172 行 · 23 条路由',
-};
-
-export const RAG_CONSTRAINTS: Array<{ key: string; val: string }> = [
+/* Step 01 · 硬约束 */
+export const RAG_CONSTRAINTS: CaseConstraint[] = [
   {
-    key: '硬约束 01',
-    val: '四维权限默认拒绝，无权切片绝不进 Prompt：仅经 has_access()（全局/部门/角色/个人 OR）放行的切片进入提示词，缺失归属或无权限记录一律拦截。',
+    no: '01',
+    title: '四维权限默认拒绝，无权切片绝不进 Prompt',
+    detail: '仅放行 has_access() 通过的切片，缺失归属或无权限记录一律拦截。',
   },
   {
-    key: '硬约束 02',
-    val: '权限短路禁止联网兜底：node_perm_filter 全部拦截后直接短路输出拒绝文案，绝不触发 node_web_search_mcp，防止无权主题经公网旁路漏出。',
+    no: '02',
+    title: '权限短路禁止联网兜底',
+    detail: '全部切片被拦时直接输出拒绝文案，不触发联网搜索，不留公网旁路。',
   },
   {
-    key: '硬约束 03',
-    val: '拒绝文案不写语义缓存：node_save_cache 只缓存成功生成的回答，避免把无权拒绝污染给后续有权用户。',
+    no: '03',
+    title: '拒绝文案不写语义缓存',
+    detail: '仅缓存正常生成的回答，防止拒绝文案污染后续有权用户。',
   },
 ];
 
-export const BOUNDARY = {
-  a: {
+/* Step 02 · 双进程部署边界 + 概率层/确定性层切分 + 共用基础设施 */
+export const RAG_PROCESS_BOUNDARY: CaseBoundaryCard[] = [
+  {
     tag: 'PROCESS A · IMPORT',
     title: '文档导入图',
     text: '7 个节点，从 node_entry 起串到 node_import_milvus：PDF 转 Markdown、图片处理、文本切片、知识单元识别、BGE 向量化，最后写进 Milvus。',
     file: 'app/process/import_/agent/main_graph.py',
   },
-  b: {
+  {
     tag: 'PROCESS B · QUERY',
     title: '在线问答图',
     text: '12 个节点，入口是 node_query_cache。命中缓存直接 END；未命中才走压缩、主体确认、鉴权、两路召回、融合、精排、四维权限过滤、生成、写缓存。SSE 流式返回。',
     file: 'app/process/query/agent/main_graph.py',
+    focus: true,
   },
-  infra: ['Milvus / 向量', 'MongoDB / 文档与权限', 'Redis / 语义缓存', 'MinIO / 对象存储'],
-};
+];
 
-export const RAG_AI_BOUNDARY = [
+export const RAG_AI_BOUNDARY: CaseBoundaryCard[] = [
   {
     tag: 'PROBABILISTIC · LLM & RETRIEVAL',
     title: '交给模型的不确定性',
@@ -59,6 +64,11 @@ export const RAG_AI_BOUNDARY = [
   },
 ];
 
+export const BOUNDARY = {
+  infra: ['Milvus / 向量', 'MongoDB / 文档与权限', 'Redis / 语义缓存', 'MinIO / 对象存储'],
+};
+
+/* Step 03 · 辅链路导入节点 */
 export const IMPORT_STAGES = [
   ['01', '文档接入', 'node_entry'],
   ['02', 'PDF 转 Markdown', 'node_pdf_to_md'],
@@ -67,11 +77,10 @@ export const IMPORT_STAGES = [
   ['05', '知识单元识别', 'node_item_name_recognition'],
   ['06', 'BGE 向量化', 'node_bge_embedding'],
   ['07', '写入 Milvus', 'node_import_milvus'],
-];
+] as const;
 
 export const QUERY_FLOW = {
-  parallelTag: '两路并行，不是三路',
-  note: '旁路：node_web_search_mcp 只在「完全没有召回、且未被权限短路」时触发。它没有连到 RRF，不是第三条并行召回路。',
+  note: '导入图（app/process/import_/agent/main_graph.py）与问答图独立部署，计算密集的文档处理不阻塞在线问答。联网检索（node_web_search_mcp）只在完全无召回且未被权限短路时兜底，不连 RRF。',
 };
 
 /* ------------------------------------------------------------ 工作台节点 */
@@ -196,16 +205,6 @@ export const GUIDED_PATHS = [
   { id: 'answer_output', label: '回应', title: '回答与引用一起返回' },
 ];
 
-/* ------------------------------------------------------------ 图下批注 */
-
-export const ANNOTATIONS = [
-  { ref: 'a', title: '入口先查缓存，两级', text: '人工审核过的 FAQ 优先，语义缓存其次。命中任何一个都直接返回，后面的检索和模型一次都不跑。省的不是毫秒，是整套调用链的钱。' },
-  { ref: 'b', title: '判不出来就问回去，不猜', text: '认不准用户在问哪份文档时，这一层直接把问题抛回给用户，不往下走。猜错的代价是拿错文档编答案，比多问一句贵得多。' },
-  { ref: 'c', title: '两路召回不是冗余', text: '一路拿原问题去查，一路先让模型写个假想答案再拿它去查。两路错的方式不一样，RRF 按排名融合才比单路稳。' },
-  { ref: 'd', title: '权限卡在精排之后，denied 不联网', text: '四维（全局 / 部门 / 角色 / 个人）默认拒绝，只放行的切片进提示词。被拒的请求一律短路，不许走联网兜底。' },
-  { ref: 'e', title: '只缓存生成成功的答案', text: '权限短路的拒绝文案不写进缓存。把「你无权查看」缓存成答案，下一个人问同一句话就会拿到它，而且再也纠不回来。' },
-];
-
 /* ------------------------------------------------------------ 代码片段 */
 
 export type Snippet = { label: string; code: string };
@@ -306,47 +305,100 @@ def has_access(user_ctx: dict | None, perms: dict | None) -> bool:
   },
 };
 
-/* ------------------------------------------------------------ 决定与证据 */
-
-export const DECISIONS = [
+/* Step 04 · 三个关键取舍 + 四条异常兜底 */
+export const DECISIONS: Array<{
+  no: string;
+  tag: string;
+  title: string;
+  chose: string;
+  rejected: string;
+  cost: string;
+  fails: string;
+}> = [
   {
-    no: '01', title: '权限判定收敛成纯函数，并且卡在精排之后',
-    text: 'perm_engine.py 在文件头写明自己是「单一权威实现」：不依赖数据库，输入 perms 和 user_ctx，输出一个布尔；配置接口、问答管线、后台任务一律复用，禁止散落第二份判定逻辑。图里把 node_perm_filter 放在 node_rerank 之后、node_answer_output 之前，提示词组装只拿到放行切片。',
-    fail: '代价：无权内容也会被检索和精排一遍，算力白花。失效：语料本身不分级、或权限只有单一维度时，这层是纯多余。',
+    no: '01',
+    tag: '权限门控 · perm_engine.py',
+    title: '权限判定收敛成纯函数，并且卡在精排之后',
+    chose: 'perm_engine.py 作为不依赖数据库的单一权威纯函数（输入 perms 与 user_ctx，输出布尔），配置接口、问答管线与后台任务一律复用；node_perm_filter 卡在 node_rerank 之后、node_answer_output 之前，仅放行切片进入提示词。',
+    rejected: '在检索、接口与任务里各写一份权限过滤，或仅靠提示词约束模型不要回答无权内容。',
+    cost: '无权切片也会先经历向量召回与交叉编码器精排，多花一次检索和精排算力。',
+    fails: '语料本身不分级、权限只有单一维度，或无权切片占比极高导致精排白花明显时，需要前移过滤。',
   },
   {
-    no: '02', title: 'denied 分支绝不触发联网兜底',
-    text: 'node_perm_filter_after 先检查 state["answer"]：权限短路或前置早退已经写了答案，就直接去生成；只有真的既没有 rrf_chunks 也没有 reranked_docs，才返回 node_web_search_mcp。这个顺序不能反，否则无权主题换个问法就能从公网拿到同类信息，四维边界被兜底旁路掉。',
-    fail: '代价：短路门和无召回门要一起维护，改一处得看另一处。失效：如果改成开放域助手、允许公网兜底回答任何问题，这条约束就不再成立。',
+    no: '02',
+    tag: '兜底顺序 · main_graph.py',
+    title: 'denied 分支绝不触发联网兜底',
+    chose: 'node_perm_filter_after 先检查 state["answer"]：权限短路或前置早退已写答案就直接转向回答出口；只有既没有 rrf_chunks 也没有 reranked_docs 时，才进入 node_web_search_mcp。',
+    rejected: '放行切片为空时统一降级联网搜索，或把联网结果直接并入 RRF 融合。',
+    cost: '权限短路门与零召回兜底门强耦合，改动任意一处分支条件都要成对核对。',
+    fails: '系统定位改成开放域助手、允许公网兜底回答任何受限主题时，这条安全边界不再成立。',
   },
   {
-    no: '03', title: '两路召回加 RRF，web 只做兜底',
-    text: '源码把 node_search_embedding 和 node_search_embedding_hyde 分别 add_edge 到 node_rrf，node_access_control_after 的注释也明确写着「web 不再作为第三条并行召回路」。RRF 只按名次融合，两路分数量纲不同也不用归一化。',
-    fail: '代价：每次查询多一次 HyDE 的模型调用，而且名次融合扔掉了分数里的置信度。失效：问精确型号、编码、人名时，HyDE 的改写会把原词弄丢。',
+    no: '03',
+    tag: '召回策略 · main_graph.py',
+    title: '两路召回加 RRF，web 只做兜底',
+    chose: 'node_search_embedding 与 node_search_embedding_hyde 分别连向 node_rrf 按排名融合，再交 node_rerank 精排；web 降级为命中门后的零召回兜底。',
+    rejected: '单路向量检索，或把 web 搜索做成第三条并行召回路一起参与 RRF。',
+    cost: '每次未命中缓存的查询多一次 HyDE 模型调用，且名次融合会丢弃原始打分里的置信度差异。',
+    fails: '高频查询集中在精确型号、编码、人名等字面匹配时，HyDE 改写容易把原词弄丢。',
   },
 ];
 
-export const EVIDENCE = [
-  { no: '01', title: '查询图与三处条件分叉', path: 'app/process/query/agent/main_graph.py', href: `${RAG_BLOB}/app/process/query/agent/main_graph.py` },
-  { no: '02', title: '文档导入的七个节点', path: 'app/process/import_/agent/main_graph.py', href: `${RAG_BLOB}/app/process/import_/agent/main_graph.py` },
-  { no: '03', title: '前置权限过滤与短路', path: 'app/process/query/agent/nodes/node_perm_filter.py', href: `${RAG_BLOB}/app/process/query/agent/nodes/node_perm_filter.py` },
-  { no: '04', title: '权限判断的纯函数', path: 'app/infra/security/perm_engine.py', href: `${RAG_BLOB}/app/infra/security/perm_engine.py` },
-  { no: '05', title: '后端 C4 架构模型', path: 'architecture/model/backend.c4', href: `${GH}/self/blob/main/public/knowledge-base/architecture/model/backend.c4` },
+export const RAG_FALLBACKS: CaseFallback[] = [
+  {
+    scene: '两级缓存命中',
+    action: 'FAQ 优先于语义缓存，任一命中直接 END，跳过历史压缩、检索、鉴权与 LLM 生成。',
+    status: 'ok',
+    href: `${RAG_BLOB}/app/process/query/agent/nodes/node_query_cache.py`,
+    loc: 'node_query_cache.py',
+  },
+  {
+    scene: '提问主体不明',
+    action: 'node_access_control 识别不到目标文档时前置早退，直接转向回答出口追问用户，不启动两路并行召回。',
+    status: 'ok',
+    href: `${RAG_BLOB}/app/process/query/agent/nodes/node_access_control.py`,
+    loc: 'node_access_control.py',
+  },
+  {
+    scene: '缺失归属切片（unattributed_docs）',
+    action: 'file_title 缺失的切片视为数据缺陷，不判定权限、不进提示词，也不计入 denied_knowledge_ids；若全部无归属则直接清空 reranked_docs。',
+    status: 'ok',
+    href: `${RAG_BLOB}/app/process/query/agent/nodes/node_perm_filter.py`,
+    loc: 'node_perm_filter.py',
+  },
+  {
+    scene: '向量零召回且未被权限拦截',
+    action: '仅在无 rrf_chunks、无 reranked_docs 且未触发权限短路时，降级调用 node_web_search_mcp 联网兜底并汇入统一出口。',
+    status: 'ok',
+    href: `${RAG_BLOB}/app/process/query/agent/nodes/node_web_search_mcp.py`,
+    loc: 'node_web_search_mcp.py',
+  },
+];
+
+/* Step 05 · 源码索引 + 未对齐局限 + 演进视角 */
+export const RAG_SOURCE_INDEX: CaseSourceLink[] = [
+  { file: 'app/process/query/agent/main_graph.py', role: '在线问答图与三处条件分叉', href: `${RAG_BLOB}/app/process/query/agent/main_graph.py` },
+  { file: 'app/process/import_/agent/main_graph.py', role: '离线文档导入的七个节点', href: `${RAG_BLOB}/app/process/import_/agent/main_graph.py` },
+  { file: 'app/process/query/agent/nodes/node_perm_filter.py', role: '四维权限过滤、审计与短路拦截', href: `${RAG_BLOB}/app/process/query/agent/nodes/node_perm_filter.py` },
+  { file: 'app/infra/security/perm_engine.py', role: '无数据库依赖的四维权限纯函数', href: `${RAG_BLOB}/app/infra/security/perm_engine.py` },
+  { file: 'architecture/model/backend.c4', role: '后端 C4 架构模型（含落后于代码的差异点）', href: `${GH}/self/blob/main/public/knowledge-base/architecture/model/backend.c4` },
 ];
 
 export const KNOWN = [
   { title: 'C4 文档落后于实现', text: 'architecture/model/backend.c4 里还写着「并行三路召回」和「三路结果 RRF 融合」，当前源码是两路并行加 web 兜底。本页一切以 main_graph.py 为准。' },
-  { title: '代码片段是压缩过的', text: '三个 Tab 按源码删了 import、日志与空行，节点名、顺序和判定条件保持一致，但不是逐字复制。要看原样请点上面的证据链接。' },
+  { title: '代码片段是压缩过的', text: '三个 Tab 按源码删了 import、日志与空行，节点名、顺序和判定条件保持一致，但不是逐字复制。要看原样请点上面的源码索引链接。' },
   { title: '没有性能数字', text: '检索命中率、引用正确率、端到端延迟都还没用固定评估集测过。所以这一页不写高并发，也不写准确率。' },
 ];
 
-export const RAG_EVOLUTION: Array<{ key: string; val: string }> = [
+export const RAG_EVOLUTION: CaseEvolution[] = [
   {
-    key: '评估与前移',
-    val: '先用固定问题集测出双路召回与精排基线；当语料放大、无权切片占比升高导致精排算力白花明显时，把四维权限下推到 Milvus 检索前过滤，保留 node_perm_filter 作最终兜底。',
+    no: '01',
+    title: '建固定评估集，并按需把权限过滤前移到检索层',
+    detail: '先用固定问题集测出双路召回与精排基线；当语料放大、无权切片占比升高导致精排算力白花明显时，把四维权限下推到 Milvus 检索前过滤，保留 node_perm_filter 作最终兜底。',
   },
   {
-    key: '精确词召回',
-    val: '对齐 architecture/model/backend.c4 与 main_graph.py；若高频查询转向型号、编码、人名等精确术语，在向量路旁补齐 BM25 关键词召回再进 RRF。',
+    no: '02',
+    title: '对齐 C4 架构文档，补齐精确词召回',
+    detail: '修正 architecture/model/backend.c4 与 main_graph.py 的三路/两路差异；若高频查询转向型号、编码、人名等精确术语，在向量路旁补齐 BM25 关键词召回再进 RRF。',
   },
 ];

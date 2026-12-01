@@ -1,4 +1,4 @@
-import { useEffect, useState, type KeyboardEvent } from 'react';
+import { useEffect, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { WREN_GUIDED, WREN_NODES, WREN_VIEWS, type WrenCodeAnnotation, type WrenNode } from '../data/wren';
 import { MQ, revealElementOnMobile } from '../lib/dom';
 import { site } from '../lib/site';
@@ -92,7 +92,6 @@ function WrenInspector({ selected, inline }: { selected: WrenNode; inline?: bool
       className={`inspector wren-inspector${inline ? ' wren-inspector--inline' : ''}`}
       id={inspectorId}
       tabIndex={-1}
-      aria-live="polite"
       aria-labelledby={`${inspectorId}-title`}
     >
       <div className="inspector__head">
@@ -100,7 +99,7 @@ function WrenInspector({ selected, inline }: { selected: WrenNode; inline?: bool
         <span className="selected">SOURCE LOGIC</span>
       </div>
 
-      <div className="inspector__body" key={selected.id}>
+      <div className="inspector__body" key={selected.id} aria-live="polite">
         <p className="inspector__label">{selected.tag}</p>
         <h3 id={`${inspectorId}-title`}>{selected.title}</h3>
         <p className="inspector__desc">{selected.detail}</p>
@@ -165,7 +164,7 @@ function WrenInspector({ selected, inline }: { selected: WrenNode; inline?: bool
   );
 }
 
-export default function WrenWorkbench() {
+export default function WrenWorkbench({ children }: { children?: ReactNode }) {
   const [selectedId, setSelectedId] = useState<string>(initialNodeId);
   const compact = useCompactWorkbench();
   const selected = NODES.get(selectedId) ?? NODES.get(DEFAULT_NODE_ID)!;
@@ -214,11 +213,22 @@ export default function WrenWorkbench() {
 
   return (
     <section className="section workbench" id="workbench" aria-labelledby="wren-workbench-title">
+      <div className="section__head">
+        <p className="kicker">03 / HAPPY PATH &amp; WORKBENCH</p>
+        <h2 id="wren-workbench-title">一条显式只读查询，怎么从逻辑 SQL 走到结果</h2>
+        <p className="section__intro">
+          在下方 13 节点三泳道工作台里按节点展开显式只读查询的函数实现、输入输出与源码注解，或直接查看时序图与 LikeC4 架构图。
+        </p>
+      </div>
+
       <div className="workbench__head">
-        <span className="workbench__label" id="wren-workbench-title">
+        <span className="workbench__label">
           FEATURED SYSTEM / WRENAI · SEMANTIC ENGINE
         </span>
         <div className="wren-workbench-links">
+          <a className="mode-toggle" href={site('diagrams/overview.png')} target="_blank" rel="noopener">
+            LikeC4 系统概览图 <span className="arrow" aria-hidden="true">↗</span>
+          </a>
           <a className="mode-toggle" href={site('diagrams/wren-query.html')} target="_blank" rel="noopener">
             查询调用时序图 <span className="arrow" aria-hidden="true">↗</span>
           </a>
@@ -237,7 +247,7 @@ export default function WrenWorkbench() {
               type="button"
               className={`guided__option${selectedId === item.id ? ' is-active' : ''}`}
               aria-pressed={selectedId === item.id}
-              aria-controls={compact ? `wren-inspector-inline-${item.id}` : 'wren-inspector'}
+              aria-controls={compact ? (selectedId === item.id ? `wren-inspector-inline-${item.id}` : undefined) : 'wren-inspector'}
               onClick={() => select(item.id, true)}
             >
               <span className="guided__no">{item.no}</span>
@@ -300,7 +310,7 @@ export default function WrenWorkbench() {
                               isSelected ? 'is-selected' : '',
                             ].filter(Boolean).join(' ')}
                             aria-pressed={isSelected}
-                            aria-controls={controlsId}
+                            aria-controls={compact ? (isSelected ? controlsId : undefined) : 'wren-inspector'}
                             tabIndex={isSelected ? 0 : -1}
                             onClick={() => select(node.id)}
                           >
@@ -337,6 +347,7 @@ export default function WrenWorkbench() {
 
         {!compact && <WrenInspector selected={selected} />}
       </div>
+      {children}
     </section>
   );
 }

@@ -213,7 +213,7 @@
 .wren-io {
   margin: 16px 0 0;
   border: 1px solid var(--line-2);
-  background: var(--bg);
+  background: var(--ground);
 }
 
 .wren-io__row {
@@ -348,7 +348,7 @@
 .wren-anno__code {
   margin: 0;
   padding: 10px 0;
-  background: var(--bg);
+  background: var(--ground);
   border-bottom: var(--rule);
   max-width: 100%;
   overflow-x: auto;

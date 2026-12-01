@@ -212,8 +212,8 @@
 }
 
 .wren-control-card--blocked {
-  border-color: var(--signal);
-  box-shadow: 5px 5px 0 rgba(210, 243, 67, 0.14);
+  border-color: var(--wire);
+  background: var(--surface-2);
 }
 
 .wren-pill {
@@ -229,9 +229,9 @@
 }
 
 .wren-pill--blocked {
-  border-color: var(--signal);
-  background: rgba(210, 243, 67, 0.12);
-  color: var(--signal);
+  border-color: var(--wire);
+  background: var(--surface-3);
+  color: var(--paper);
 }
 
 .wren-control-card dt {
@@ -530,6 +530,13 @@
 }
 
 @media (max-width: 760px) {
+  .wren-code__cap a,
+  .wren-anno__loc {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+
   .wren-anchor-target,
   .wren-lane,
   .wren-experiment {

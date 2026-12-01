@@ -1,3 +1,11 @@
+import type {
+  CaseBoundaryCard,
+  CaseConstraint,
+  CaseEvolution,
+  CaseFallback,
+  CaseSourceLink,
+} from '../components/CaseBlocks';
+
 const COMMIT = '48de0b6cbd02cbbe3753f29e37f4be24e8a9a7fd';
 const WREN_REPO = 'https://github.com/Canner/WrenAI';
 export const WREN_COMMIT = `${WREN_REPO}/tree/${COMMIT}`;
@@ -431,7 +439,7 @@ self._rename_outer_alias(expanded_ast, ...)  # 改为 wren_src_orders`,
     limits: '纯内存改写完成，不代表目标数据库一定接受该方言语法或具备权限。',
     href: WREN_SOURCE.rewriter,
     sourceLabel: 'core/wren/src/wren/mdl/cte_rewriter.py#L1148-L1175',
-    sectionLink: { href: '#expanded-sql', label: '看下方完整展开 CTE SQL ↓' },
+    sectionLink: { href: '#path', label: '展开下方完整 CTE SQL 对照 ↓' },
   },
   {
     id: 'post-policy',
@@ -520,7 +528,7 @@ with self._connection_lock:
     limits: '数据库能算出数字，不代表 COUNT(*) 已经排除了取消单等业务口径问题。',
     href: WREN_SOURCE.duckdbExec,
     sourceLabel: 'core/wren/src/wren/connector/duckdb.py#L80-L103',
-    sectionLink: { href: '#experiment', label: '看下方三条命令实测输出 ↓' },
+    sectionLink: { href: '#evidence', label: '看下方复现命令与对照脚本 ↓' },
   },
   {
     id: 'profile',
@@ -604,7 +612,7 @@ return pinned_name, dict(profiles[pinned_name])`,
     limits: '不连库，无法发现物理表缺失、列类型冲突或账号无权限。',
     href: WREN_SOURCE.cliDryPlan,
     sourceLabel: 'core/wren/src/wren/cli.py#L550-L561',
-    sectionLink: { href: '#experiment', label: '切到下方 dry-plan 实测 ↓' },
+    sectionLink: { href: '#evidence', label: '看下方复现命令与对照脚本 ↓' },
   },
   {
     id: 'dry-run',
@@ -645,7 +653,7 @@ with self._connection_lock:
     limits: '不扫描全量数据行，不验证聚合结果，也不能排除运行期算术错误。',
     href: WREN_SOURCE.duckdb,
     sourceLabel: 'core/wren/src/wren/connector/duckdb.py#L104-L118',
-    sectionLink: { href: '#experiment', label: '切到下方 dry-run 实测 ↓' },
+    sectionLink: { href: '#evidence', label: '看下方复现命令与对照脚本 ↓' },
   },
   {
     id: 'query',
@@ -690,7 +698,7 @@ _print_result(result, output)`,
     limits: '只覆盖直接 CLI 入口，不代表 governed stdio、Agent Service 或 MCP 的运行特征。',
     href: WREN_SOURCE.cli,
     sourceLabel: 'core/wren/src/wren/cli.py#L481-L607',
-    sectionLink: { href: '#experiment', label: '切到下方 query 实测 ↓' },
+    sectionLink: { href: '#evidence', label: '看下方复现命令与对照脚本 ↓' },
   },
 ];
 
@@ -763,105 +771,42 @@ dialect_sql = rewriter.rewrite(sql)
 validate_planned_sql(dialect_sql, dialect)
 return dialect_sql`;
 
-export const WREN_DECISIONS = [
+/* Step 01 · 硬约束 */
+export const WREN_CONSTRAINTS: CaseConstraint[] = [
   {
     no: '01',
-    tag: 'MDL vs PROFILE',
-    title: '把可移植业务模型和数据库连接拆成两份输入',
-    text: '模型、关系和度量编译进 target/mdl.json，数据库地址与凭据留在 profile。同一套语义定义可以在本地 DuckDB 与其他环境间复用，不会把测试库路径硬编码进业务资产。',
-    fail: '失效条件：切换 profile 时若目标库物理表结构已漂移，或误把 profile 当成数据库行级权限隔离，离线构建不会报错，问题会在 dry-run 或执行期才暴露。',
-    href: WREN_SOURCE.profile,
-    sourceLabel: 'profile.py#L260-L294',
+    title: '连库前白名单准入',
+    detail: '显式 --read-only 入口在建连前拦截写操作、递归 CTE、文件读取器、带库前缀表名与未声明模型。',
   },
   {
     no: '02',
-    tag: 'DUAL POLICY CHECK',
-    title: '规划前查输入模型，重写后再查生成 SQL',
-    text: '输入 SQL 只写 FROM orders，不代表展开后的 SQL 依然满足只读与安全约束。模型的 ref_sql 或视图定义可能夹带未预期引用，因此 _plan() 在重写完成后还会调用 validate_planned_sql 复检。',
-    fail: '代价与边界：多一次 SQL 解析开销；且这里的策略门只覆盖经过引擎规划的入口，若外部脚本拿到数据库文件直连，自然不受 manifest 约束。',
-    href: WREN_SOURCE.postPolicy,
-    sourceLabel: 'engine.py#L270-L284',
+    title: '规划后二次 AST 复检',
+    detail: 'CTE 展开内联 ref_sql 与视图后，离开 _plan() 前再扫最终方言 SQL，防止内联定义夹带写操作。',
   },
   {
     no: '03',
-    tag: 'RUST MODEL / PYTHON VIEW',
-    title: '逻辑模型交由 Rust 核心展开，视图保留原生 SQL 拼装',
-    text: 'Python 侧提取引用子集并组织 CTE 顺序，PyO3 调用 Rust SessionContext 展开模型内部语义；而视图保留自身 SQL，仅预先生成它依赖的模型 CTE。两边职责按语义复杂度切分。',
-    fail: '排查盲区：定位视图或嵌套 CTE 改写异常时，如果只盯住 Rust 模型转换，会漏掉 Python CTERewriter 的依赖排序与外层拼装逻辑。',
-    href: WREN_SOURCE.rewriterHead,
-    sourceLabel: 'mdl/cte_rewriter.py#L1-L12',
-  },
-  {
-    no: '04',
-    tag: 'DIRECT CLI vs GOVERNED WORKER',
-    title: 'CLI 进程内直调引擎，受控服务另起子进程管生命周期',
-    text: '直接运行命令行时无需额外守护进程；而在宿主驱动的 governed stdio 模式下，查询交给 POSIX worker 子进程以只读方式执行并检查返回体积，超时或取消时主进程可回收 worker。',
-    fail: '失效条件：杀掉本地 worker 子进程不保证远端数据仓库同步中止慢查询；同时也不能拿直接 CLI 的延迟与生命周期表现去推断受控服务。',
-    href: WREN_SOURCE.governedHead,
-    sourceLabel: 'governed_query.py#L1-L32',
-  },
-] as const;
-
-export const WREN_EVIDENCE = [
-  {
-    no: '01',
-    title: 'CLI 规划、校验与只读查询入口',
-    path: 'core/wren/src/wren/cli.py#L481-L607',
-    href: WREN_SOURCE.cli,
-  },
-  {
-    no: '02',
-    title: 'WrenEngine 只读策略门与 _plan() 重写主链',
-    path: 'core/wren/src/wren/engine.py#L119-L284',
-    href: WREN_SOURCE.plan,
-  },
-  {
-    no: '03',
-    title: 'CTERewriter 与 PyO3 Rust SessionContext 桥接',
-    path: 'core/wren/src/wren/mdl/cte_rewriter.py#L1148-L1175',
-    href: WREN_SOURCE.rewriter,
-  },
-  {
-    no: '04',
-    title: 'DuckDB 连接器执行与 LIMIT 0 干跑校验',
-    path: 'core/wren/src/wren/connector/duckdb.py#L80-L118',
-    href: WREN_SOURCE.duckdbExec,
-  },
-  {
-    no: '05',
-    title: 'Governed stdio 受控查询子进程与大小门限',
-    path: 'core/wren/src/wren/governed_query.py#L250-L322',
-    href: WREN_SOURCE.governed,
-  },
-  {
-    no: '06',
-    title: 'Rust Context Loader（Warble 投影与血缘图，不执行查询）',
-    path: 'core/wren-context-loader/src/lib.rs#L1-L58',
-    href: WREN_SOURCE.contextLoader,
-  },
-] as const;
-
-export const WREN_CONSTRAINTS: Array<{ key: string; val: string }> = [
-  {
-    key: '硬约束 01',
-    val: '连库前白名单准入：--read-only 入口只允许单条只读分析查询与白名单函数，拒绝写/DDL、递归 CTE、外部文件读取器、带库前缀表名及未声明模型，拦截发生在建连之前。',
-  },
-  {
-    key: '硬约束 02',
-    val: '规划后二次 AST 复检：CTE 展开内联模型 ref_sql 和视图后，离开 _plan() 前再扫一次最终方言 SQL，防止内联定义夹带写操作。',
-  },
-  {
-    key: '硬约束 03',
-    val: '语义资产与运行凭据分离：target/mdl.json 不含数据库账号与连接地址；项目绑定的 profile 损坏或缺失时直接硬退出，绝不静默切库。',
+    title: '语义资产与凭据分离',
+    detail: 'target/mdl.json 不含数据库账号与地址；项目绑定 profile 损坏或缺失时硬退出，绝不静默切库。',
   },
 ];
 
-export const WREN_AI_BOUNDARY: ReadonlyArray<{
-  tag: string;
-  title: string;
-  text: string;
-  focus?: boolean;
-}> = [
+/* Step 02 · 语义与运行期边界 + 概率层/确定性层边界 */
+export const WREN_RUNTIME_BOUNDARY: CaseBoundaryCard[] = [
+  {
+    tag: 'PORTABLE SEMANTIC LAYER · 可移植业务定义',
+    title: '模型与指标编译为纯语义清单',
+    text: '模型、关系、视图与度量以文件维护，由 wren context build 编译成 target/mdl.json。它规定 orders 去哪张物理表取哪些列，但不存放数据库账号密码，也不直接持有数据。',
+    file: 'examples/v5-jaffle/models/orders/ref_sql.sql · core/wren/src/wren/context_cli.py#L862-L936',
+  },
+  {
+    tag: 'RUNTIME & ENTRYPOINTS · 连接与三类调用入口',
+    title: '直接 CLI、受控 Worker 与服务接口分开',
+    text: 'profile 决定连哪个库。本页实测走显式 wren query --read-only 进程内调用引擎；宿主集成的 governed stdio 用独立子进程做只读与结果体积门控；Agent Service 与 MCP 各自注册服务与工具，不是 CLI 查询的必经环节。',
+    file: 'core/wren/src/wren/cli.py#L481-L607 · governed_query.py#L250-L322 · mcp_server.py',
+  },
+];
+
+export const WREN_AI_BOUNDARY: CaseBoundaryCard[] = [
   {
     tag: 'PROBABILISTIC LAYER · 概率层',
     title: '交给上层模型 / Agent 的不确定性',
@@ -875,13 +820,107 @@ export const WREN_AI_BOUNDARY: ReadonlyArray<{
   },
 ];
 
-export const WREN_EVOLUTION: Array<{ key: string; val: string }> = [
+/* Step 04 · 四个关键取舍 + 补充 Unhappy Path 兜底清单 */
+export const WREN_DECISIONS: Array<{
+  no: string;
+  tag: string;
+  title: string;
+  chose: string;
+  rejected: string;
+  cost: string;
+  fails: string;
+  href: string;
+  loc: string;
+}> = [
   {
-    key: '库侧兜底',
-    val: 'validate_planned_sql 在解析异常时采用 fail-open，且直连数据库可绕过 manifest；进生产前必须配齐数据库只读账号与行级权限，并在 MDL 里显式固化业务口径配 dry-run 校验。',
+    no: '01',
+    tag: 'MDL vs PROFILE',
+    title: '把可移植业务模型和数据库连接拆成两份输入',
+    chose: '模型、关系与度量编译进 target/mdl.json，数据库地址与凭据留在 profiles.yml，项目绑定缺失直接硬退出。',
+    rejected: '把测试库路径与连接参数写进模型定义，或在配置损坏时静默回退全局默认库。',
+    cost: '离线构建不连库，物理表结构漂移不会在 build 阶段暴露，需等到 dry-run 或执行期才发现。',
+    fails: '误把 profile 当成数据库行级权限隔离，或绕过引擎直连数据库时，语义清单约束会失效。',
+    href: WREN_SOURCE.profile,
+    loc: 'profile.py#L260-L294',
   },
   {
-    key: '受控入口',
-    val: '若从离线规划审阅升级到接入真实 Agent 或远程数仓，需实测 governed stdio / MCP 的并发、结果体积上限与远端慢查询取消链路，并单独用固定问句集评测 NL2SQL 准确率。',
+    no: '02',
+    tag: 'DUAL POLICY CHECK',
+    title: '规划前查输入模型，重写后再查生成 SQL',
+    chose: '连库前走三道只读与清单白名单，CTE 展开内联模型 ref_sql 和视图后，离开 _plan() 前再调 validate_planned_sql 复检。',
+    rejected: '只在入口检查用户输入的逻辑 SQL，默认信任编译进 manifest 的模型与视图源码。',
+    cost: '每次查询多一次 AST 解析开销；二次复检在方言解析异常时采用 fail-open，避免误杀合法转译产物。',
+    fails: '目标方言转译产物无法被 sqlglot 反向解析，或外部脚本直连数据库文件时，策略门无法拦截。',
+    href: WREN_SOURCE.postPolicy,
+    loc: 'engine.py#L270-L284',
+  },
+  {
+    no: '03',
+    tag: 'RUST MODEL / PYTHON VIEW',
+    title: '逻辑模型交由 Rust 核心展开，视图保留原生 SQL 拼装',
+    chose: 'Python 侧提取引用子集并排序依赖，PyO3 调用 Rust SessionContext 展开模型语义；视图保留自身 SQL 并预生成依赖模型 CTE。',
+    rejected: '全部在 Python 手写重写，或强行让 Rust 解析并重建所有方言视图语法。',
+    cost: '跨语言两段式流水线拉长调用栈，排查复杂嵌套视图时需同时对照两边逻辑。',
+    fails: '排障只盯 Rust 模型转换而忽略 Python CTERewriter 的依赖排序与外层别名防冲突时，容易漏掉根因。',
+    href: WREN_SOURCE.rewriterHead,
+    loc: 'mdl/cte_rewriter.py#L1-L12',
+  },
+  {
+    no: '04',
+    tag: 'DIRECT CLI vs GOVERNED WORKER',
+    title: 'CLI 进程内直调引擎，受控服务另起子进程管生命周期',
+    chose: '直接 CLI 进程内调用引擎免去常驻进程；宿主驱动的 governed stdio 模式另起 POSIX worker 子进程以只读方式执行并做结果体积门控，超时或取消时由主进程回收。',
+    rejected: '把命令行工具改造成常驻守护进程，或在宿主服务里直接进程内执行失控查询。',
+    cost: '多出一套子进程 IPC 与结果体积门控维护面，两类入口的延迟与生命周期特征不能混为一谈。',
+    fails: '杀掉本地 worker 子进程不保证远端数仓同步中止慢查询；也不能拿直接 CLI 的实测延迟推断受控服务表现。',
+    href: WREN_SOURCE.governedHead,
+    loc: 'governed_query.py#L1-L32',
+  },
+];
+
+export const WREN_FALLBACKS: CaseFallback[] = [
+  {
+    scene: 'profile 损坏或缺失',
+    action: 'wren_project.yml 解析失败或绑定环境名不存在时直接 SystemExit 硬阻断，绝不静默切回全局默认库。',
+    status: 'ok',
+    href: WREN_SOURCE.profile,
+    loc: 'profile.py#L260-L294',
+  },
+  {
+    scene: 'governed stdio 超时与体积门控',
+    action: '受控宿主模式下由独立 POSIX worker 执行查询并限制返回结果体积，超时或取消时主进程回收子进程（不保证远端数仓同步停跑）。',
+    status: 'ok',
+    href: WREN_SOURCE.governed,
+    loc: 'governed_query.py#L250-L322',
+  },
+  {
+    scene: 'validate_planned_sql 解析异常 fail-open（已知缺口）',
+    action: '二次复检遇到 sqlglot 解析异常时直接 return 放行，避免方言转译差异误杀；进生产必须叠加数据库只读账号兜底。',
+    status: 'gap',
+    href: WREN_SOURCE.plannedSql,
+    loc: 'policy.py#L264-L284',
+  },
+];
+
+/* Step 05 · 核心源码索引（去重六条） + 演进视角 */
+export const WREN_SOURCE_INDEX: CaseSourceLink[] = [
+  { file: 'core/wren/src/wren/cli.py', role: 'CLI 规划、校验与显式 --read-only 查询入口', href: WREN_SOURCE.cli },
+  { file: 'core/wren/src/wren/engine.py', role: 'WrenEngine 只读策略门、清单裁剪与 _plan() 主链', href: WREN_SOURCE.plan },
+  { file: 'core/wren/src/wren/policy.py', role: '模型白名单校验、文件读取器封堵与规划后 AST 复检', href: WREN_SOURCE.policyValidate },
+  { file: 'core/wren/src/wren/mdl/cte_rewriter.py', role: 'CTERewriter 与 PyO3 Rust SessionContext 桥接', href: WREN_SOURCE.rewriter },
+  { file: 'core/wren/src/wren/connector/duckdb.py', role: 'DuckDB 连接器 LIMIT 0 干跑与加锁执行', href: WREN_SOURCE.duckdbExec },
+  { file: 'core/wren/src/wren/governed_query.py', role: 'Governed stdio 受控查询 POSIX worker 与结果体积门控', href: WREN_SOURCE.governed },
+];
+
+export const WREN_EVOLUTION: CaseEvolution[] = [
+  {
+    no: '01',
+    title: '补齐库侧只读账号与业务口径干跑',
+    detail: 'validate_planned_sql 解析异常时采用 fail-open，且直连数据库可绕过 manifest；进生产前必须配齐数据库只读账号与行级权限，并在 MDL 里显式固化业务口径配 dry-run 校验。',
+  },
+  {
+    no: '02',
+    title: '实测受控子进程与 NL2SQL 独立评测',
+    detail: '若从离线规划审阅升级到接入真实 Agent 或远程数仓，需实测 governed stdio / MCP 的并发、结果体积上限与远端慢查询取消链路，并单独用固定问句集评测 NL2SQL 准确率。',
   },
 ];

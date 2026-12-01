@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
 import { CONNECTIONS, GUIDED_PATHS, SYSTEM_NODES, type SystemNode } from '../data/rag';
 import { revealElementOnMobile } from '../lib/dom';
 
@@ -6,20 +6,14 @@ function centerOf(node: SystemNode) {
   return { x: node.x + node.w / 2, y: node.y + node.h / 2 };
 }
 
-const NODE_NOTE: Record<string, string> = {
-  query_cache: 'a', context: 'b', retrieve: 'c', perm_filter: 'd', save_cache: 'e',
-};
-
-function SystemMap({ selectedId, interactive, onSelect, onHover }: {
+function SystemMap({ selectedId, onSelect }: {
   selectedId: string;
-  interactive: boolean;
   onSelect: (id: string, reveal?: boolean) => void;
-  onHover: (ref: string | null) => void;
 }) {
   const refs = useRef<Array<HTMLButtonElement | null>>([]);
 
   function onKeyDown(e: KeyboardEvent<HTMLDivElement>) {
-    if (!interactive || !(e.target instanceof HTMLButtonElement) ||
+    if (!(e.target instanceof HTMLButtonElement) ||
       !['ArrowRight', 'ArrowDown', 'ArrowLeft', 'ArrowUp', 'Home', 'End'].includes(e.key)) return;
     const current = SYSTEM_NODES.findIndex((n) => n.id === selectedId);
     let next = current;
@@ -47,7 +41,8 @@ function SystemMap({ selectedId, interactive, onSelect, onHover }: {
     <div
       className="map"
       id="system-map"
-      aria-label={interactive ? '可交互的 RAG 查询图，方向键按方位切换节点' : 'RAG 查询图总览，推荐路径模式'}
+      role="group"
+      aria-label="可交互的 RAG 查询图，点击任意节点查看详情，方向键按方位切换"
       onKeyDown={onKeyDown}
     >
       <div className="map__meta" aria-hidden="true">
@@ -87,23 +82,18 @@ function SystemMap({ selectedId, interactive, onSelect, onHover }: {
                 type="button"
                 className={`map-node ${selected ? 'is-selected' : ''}`}
                 style={style}
-                disabled={!interactive}
-                tabIndex={interactive && selected ? 0 : -1}
+                tabIndex={selected ? 0 : -1}
                 aria-pressed={selected}
                 aria-controls="node-inspector"
                 aria-label={`${node.sub}，${node.label}。查看设计决策`}
                 onClick={() => onSelect(node.id, !window.matchMedia('(max-width: 760px)').matches)}
-                onFocus={() => { onSelect(node.id); onHover(NODE_NOTE[node.id] ?? null); }}
-                onBlur={() => onHover(null)}
-                onPointerEnter={() => onHover(NODE_NOTE[node.id] ?? null)}
-                onPointerLeave={() => onHover(null)}
               >
                 <span className="node__index">{node.index}</span>
                 <span className="node__sub">{node.sub}</span>
                 <span className="node__label">{node.label}</span>
                 <span className="node__corner" aria-hidden="true" />
               </button>
-              {interactive && selected && (
+              {selected && (
                 <a className="map__details" href="#node-inspector">
                   查看详情 <span aria-hidden="true">↓</span>
                 </a>
@@ -114,7 +104,7 @@ function SystemMap({ selectedId, interactive, onSelect, onHover }: {
       </div>
       <p className="map__help">
         <span aria-hidden="true">→ </span>
-        {interactive ? '选择节点查看设计决策 · 方向键按方位切换' : '沿推荐路径阅读，或开启自由探索'}
+        点击任意节点查看详情，方向键可切换节点
       </p>
     </div>
   );
@@ -122,14 +112,14 @@ function SystemMap({ selectedId, interactive, onSelect, onHover }: {
 
 function Inspector({ node }: { node: SystemNode }) {
   return (
-    <aside className="inspector" id="node-inspector" aria-live="polite" tabIndex={-1}>
+    <aside className="inspector" id="node-inspector" aria-labelledby="rag-node-title" tabIndex={-1}>
       <div className="inspector__head">
         <span>NODE / {node.index}</span>
         <span className="selected">SELECTED</span>
       </div>
-      <div className="inspector__body" key={node.id}>
+      <div className="inspector__body" aria-live="polite" key={node.id}>
         <p className="inspector__label">{node.label}</p>
-        <h3>{node.title}</h3>
+        <h3 id="rag-node-title">{node.title}</h3>
         <p className="inspector__desc">{node.description}</p>
         <ol className="inspector__decisions">
           {node.decisions.map((d, i) => <li key={d}><span>0{i + 1}</span><p>{d}</p></li>)}
@@ -163,7 +153,11 @@ function writeNodeLink(id: string | null) {
   window.history.replaceState(window.history.state, '', url);
 }
 
-export default function Workbench({ onHoverRef }: { onHoverRef: (ref: string | null) => void }) {
+export default function Workbench({
+  children,
+}: {
+  children?: ReactNode;
+}) {
   const [{ selectedId, explore }, setSelection] = useState(() => {
     const linkedId = readNodeLink();
     return { selectedId: linkedId ?? DEFAULT_NODE_ID, explore: linkedId !== null };
@@ -188,10 +182,18 @@ export default function Workbench({ onHoverRef }: { onHoverRef: (ref: string | n
     return () => window.removeEventListener('popstate', restoreSelection);
   }, []);
 
-  function select(id: string, reveal?: boolean) {
+  function selectGuided(id: string, reveal?: boolean) {
     if (id !== selectedId) {
       setSelection({ selectedId: id, explore });
       if (explore) writeNodeLink(id);
+    }
+    if (reveal) revealElementOnMobile('node-inspector', 'start');
+  }
+
+  function selectMapNode(id: string, reveal?: boolean) {
+    if (!explore || id !== selectedId) {
+      setSelection({ selectedId: id, explore: true });
+      writeNodeLink(id);
     }
     if (reveal) revealElementOnMobile('node-inspector', 'start');
   }
@@ -207,10 +209,16 @@ export default function Workbench({ onHoverRef }: { onHoverRef: (ref: string | n
   }
 
   return (
-    <section className="section workbench" id="workbench">
+    <section className="section workbench" id="workbench" aria-labelledby="rag-map-title">
+      <div className="section__head">
+        <p className="kicker">03 / HAPPY PATH &amp; WORKBENCH</p>
+        <h2 id="rag-map-title">一次带权限问答，怎么从入口走到出口</h2>
+        <p className="section__intro">先沿 3 道关键边界顺一遍在线问答主链路，也可随时点击任意节点核对 9 个视图、12 个真实图节点与 3 处条件分叉。</p>
+      </div>
+
       <div className="workbench__head">
         <span className="workbench__label">FEATURED SYSTEM / RAG</span>
-        <button className="mode-toggle" type="button" aria-controls="system-map" aria-expanded={explore}
+        <button className="mode-toggle" type="button" aria-controls="system-map" aria-pressed={explore}
           onClick={toggleExplore}>
           {explore ? '返回推荐路径' : '自由探索 09 阶段'} <span className="arrow" aria-hidden="true">→</span>
         </button>
@@ -224,7 +232,7 @@ export default function Workbench({ onHoverRef }: { onHoverRef: (ref: string | n
               <button key={p.id} type="button"
                 className={`guided__option ${selectedId === p.id ? 'is-active' : ''}`}
                 aria-pressed={selectedId === p.id} aria-controls="node-inspector"
-                onClick={() => select(p.id, true)}>
+                onClick={() => selectGuided(p.id, true)}>
                 <span className="guided__no">0{i + 1}</span>
                 <span className="guided__opt"><strong>{p.label}</strong><small>{p.title}</small></span>
               </button>
@@ -234,9 +242,11 @@ export default function Workbench({ onHoverRef }: { onHoverRef: (ref: string | n
       )}
 
       <div className="workbench__grid">
-        <SystemMap selectedId={selectedId} interactive={explore} onSelect={select} onHover={onHoverRef} />
+        <SystemMap selectedId={selectedId} onSelect={selectMapNode} />
         <Inspector node={node} />
       </div>
+
+      {children}
     </section>
   );
 }
