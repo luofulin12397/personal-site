@@ -13,6 +13,21 @@ export const CASE_HERO = {
   meta: '143 个文件 · 12,172 行 · 23 条路由',
 };
 
+export const RAG_CONSTRAINTS: Array<{ key: string; val: string }> = [
+  {
+    key: '硬约束 01',
+    val: '四维权限默认拒绝，无权切片绝不进 Prompt：仅经 has_access()（全局/部门/角色/个人 OR）放行的切片进入提示词，缺失归属或无权限记录一律拦截。',
+  },
+  {
+    key: '硬约束 02',
+    val: '权限短路禁止联网兜底：node_perm_filter 全部拦截后直接短路输出拒绝文案，绝不触发 node_web_search_mcp，防止无权主题经公网旁路漏出。',
+  },
+  {
+    key: '硬约束 03',
+    val: '拒绝文案不写语义缓存：node_save_cache 只缓存成功生成的回答，避免把无权拒绝污染给后续有权用户。',
+  },
+];
+
 export const BOUNDARY = {
   a: {
     tag: 'PROCESS A · IMPORT',
@@ -28,6 +43,21 @@ export const BOUNDARY = {
   },
   infra: ['Milvus / 向量', 'MongoDB / 文档与权限', 'Redis / 语义缓存', 'MinIO / 对象存储'],
 };
+
+export const RAG_AI_BOUNDARY = [
+  {
+    tag: 'PROBABILISTIC · LLM & RETRIEVAL',
+    title: '交给模型的不确定性',
+    text: '历史对话压缩、提问主体识别、HyDE 假想答案生成、BGE 向量召回与交叉编码器精排，以及基于放行切片的流式答案生成。',
+    focus: false,
+  },
+  {
+    tag: 'DETERMINISTIC · CODE GUARDRAILS',
+    title: '锁死在确定性代码层的底线',
+    text: '两级缓存命中即短路、主体不明前置早退、perm_engine 纯函数四维鉴权与默认拒绝、权限短路禁止联网兜底，以及拒绝文案禁止写缓存。',
+    focus: true,
+  },
+];
 
 export const IMPORT_STAGES = [
   ['01', '文档接入', 'node_entry'],
@@ -308,4 +338,15 @@ export const KNOWN = [
   { title: 'C4 文档落后于实现', text: 'architecture/model/backend.c4 里还写着「并行三路召回」和「三路结果 RRF 融合」，当前源码是两路并行加 web 兜底。本页一切以 main_graph.py 为准。' },
   { title: '代码片段是压缩过的', text: '三个 Tab 按源码删了 import、日志与空行，节点名、顺序和判定条件保持一致，但不是逐字复制。要看原样请点上面的证据链接。' },
   { title: '没有性能数字', text: '检索命中率、引用正确率、端到端延迟都还没用固定评估集测过。所以这一页不写高并发，也不写准确率。' },
+];
+
+export const RAG_EVOLUTION: Array<{ key: string; val: string }> = [
+  {
+    key: '评估与前移',
+    val: '先用固定问题集测出双路召回与精排基线；当语料放大、无权切片占比升高导致精排算力白花明显时，把四维权限下推到 Milvus 检索前过滤，保留 node_perm_filter 作最终兜底。',
+  },
+  {
+    key: '精确词召回',
+    val: '对齐 architecture/model/backend.c4 与 main_graph.py；若高频查询转向型号、编码、人名等精确术语，在向量路旁补齐 BM25 关键词召回再进 RRF。',
+  },
 ];

@@ -38,6 +38,33 @@ export const RISK_NODES = [
     related: `${SOURCE}/app/engine/decision.py#L382-L426` },
 ] as const;
 
+export const RISK_CONSTRAINTS: Array<{ key: string; val: string }> = [
+  {
+    key: '硬约束 01',
+    val: '黑名单入口即停：命中黑名单（用户/医保卡/身份证/医疗机构/执业证）在入口直接拒绝，不写入事件、特征、评估或案件。',
+  },
+  {
+    key: '硬约束 02',
+    val: '极高风险规则不可被模型低分抵消：硬否决在双轨融合之后执行，强制输出「拒绝 / 极高」，且不进入人工待审队列。',
+  },
+  {
+    key: '硬约束 03',
+    val: '同业务单不重复建案，审结与加黑同事务提交：仅在无同业务单同事件未结案记录时建案；人工审结、操作日志与可选加黑在同一事务落库。',
+  },
+];
+
+export const RISK_LAYER_SPLIT: Array<{ title: string; text: string; focus?: boolean }> = [
+  {
+    title: '交给模型的不确定性',
+    text: 'XGBoost 仅输出样本的拒绝概率；在未命中审核豁免和硬否决且模型可用时，变换为风险分与规则分按配置权重加权融合。',
+  },
+  {
+    title: '锁死在确定性代码层的底线',
+    text: '入口黑名单短路拦截、场景阈值映射与审核豁免开关、融合后的极高风险硬否决，以及案件去重创建与审结/加黑同事务落库，全部由确定性代码强制执行。',
+    focus: true,
+  },
+];
+
 export const RISK_EVIDENCE = {
   veto: `${SOURCE}/app/engine/decision.py#L294-L337`,
   modelFailure: `${SOURCE}/app/engine/ml_model.py#L126-L138`,

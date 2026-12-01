@@ -840,3 +840,48 @@ export const WREN_EVIDENCE = [
     href: WREN_SOURCE.contextLoader,
   },
 ] as const;
+
+export const WREN_CONSTRAINTS: Array<{ key: string; val: string }> = [
+  {
+    key: '硬约束 01',
+    val: '连库前白名单准入：--read-only 入口只允许单条只读分析查询与白名单函数，拒绝写/DDL、递归 CTE、外部文件读取器、带库前缀表名及未声明模型，拦截发生在建连之前。',
+  },
+  {
+    key: '硬约束 02',
+    val: '规划后二次 AST 复检：CTE 展开内联模型 ref_sql 和视图后，离开 _plan() 前再扫一次最终方言 SQL，防止内联定义夹带写操作。',
+  },
+  {
+    key: '硬约束 03',
+    val: '语义资产与运行凭据分离：target/mdl.json 不含数据库账号与连接地址；项目绑定的 profile 损坏或缺失时直接硬退出，绝不静默切库。',
+  },
+];
+
+export const WREN_AI_BOUNDARY: ReadonlyArray<{
+  tag: string;
+  title: string;
+  text: string;
+  focus?: boolean;
+}> = [
+  {
+    tag: 'PROBABILISTIC LAYER · 概率层',
+    title: '交给上层模型 / Agent 的不确定性',
+    text: '自然语言理解、Skills/Memory 检索业务规则与历史 SQL 示例，以及据此生成逻辑 SQL 的过程；本页实测明确跳过这一不确定层，直接从逻辑 SQL 测起。',
+  },
+  {
+    tag: 'DETERMINISTIC LAYER · 确定性代码层',
+    title: '锁死在确定性代码层的底线',
+    text: 'sqlglot AST 解析与三道只读/函数/模型白名单、Rust SessionContext 与 CTERewriter 确定性展开、展开后二次 validate_planned_sql 复检，以及 DuckDB 连接器 LIMIT 0 干跑与加锁执行。',
+    focus: true,
+  },
+];
+
+export const WREN_EVOLUTION: Array<{ key: string; val: string }> = [
+  {
+    key: '库侧兜底',
+    val: 'validate_planned_sql 在解析异常时采用 fail-open，且直连数据库可绕过 manifest；进生产前必须配齐数据库只读账号与行级权限，并在 MDL 里显式固化业务口径配 dry-run 校验。',
+  },
+  {
+    key: '受控入口',
+    val: '若从离线规划审阅升级到接入真实 Agent 或远程数仓，需实测 governed stdio / MCP 的并发、结果体积上限与远端慢查询取消链路，并单独用固定问句集评测 NL2SQL 准确率。',
+  },
+];

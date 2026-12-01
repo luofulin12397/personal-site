@@ -9,9 +9,12 @@ import {
   MODEL_REMOVED,
   PLAN_EXCERPT,
   TABLE_CHECK,
+  WREN_AI_BOUNDARY,
   WREN_COMMIT,
+  WREN_CONSTRAINTS,
   WREN_DECISIONS,
   WREN_EVIDENCE,
+  WREN_EVOLUTION,
   WREN_SOURCE,
   WREN_STEPS,
 } from './data/wren';
@@ -191,6 +194,14 @@ createRoot(document.getElementById('root')!).render(
                 直接看删模型失败对照 ↓
               </a>
             </div>
+            <dl className="spec" aria-label="不可妥协的硬约束">
+              {WREN_CONSTRAINTS.map((item) => (
+                <div key={item.key}>
+                  <dt>{item.key}</dt>
+                  <dd>{item.val}</dd>
+                </div>
+              ))}
+            </dl>
           </div>
 
           <section className="wren-hero-sample" aria-labelledby="wren-sample-title">
@@ -281,6 +292,20 @@ createRoot(document.getElementById('root')!).render(
             <li>wren-context-loader（投影 Warble 上下文与血缘图，不执行查询）</li>
             <li>Skills / Memory（上层 Agent 可选检索层）</li>
           </ul>
+        </div>
+
+        <h3 className="subhead" style={{ marginTop: 32 }}>概率层与确定性层的切分</h3>
+        <div className="boundary">
+          {WREN_AI_BOUNDARY.map((item) => (
+            <article
+              key={item.title}
+              className={item.focus ? 'boundary__card boundary__card--focus' : 'boundary__card'}
+            >
+              <p className="boundary__tag">{item.tag}</p>
+              <h3>{item.title}</h3>
+              <p>{item.text}</p>
+            </article>
+          ))}
         </div>
       </section>
 
@@ -588,6 +613,16 @@ createRoot(document.getElementById('root')!).render(
             </p>
           </article>
         </div>
+
+        <h3 className="subhead" style={{ marginTop: 32 }}>演进视角 · 生产落地前先补什么</h3>
+        <dl className="spec">
+          {WREN_EVOLUTION.map((item) => (
+            <div key={item.key}>
+              <dt>{item.key}</dt>
+              <dd>{item.val}</dd>
+            </div>
+          ))}
+        </dl>
       </section>
     </main>
     <Footer left="罗富麟 · 02 项目拆解 / WrenAI" back={{ label: '← 返回项目拆解目录', href: PROJECTS_URL }} />

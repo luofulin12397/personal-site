@@ -4,7 +4,7 @@ import Workbench from '../components/Workbench';
 import { Footer, Masthead, SkipLink } from '../components/Shell';
 import {
   ANNOTATIONS, BOUNDARY, CASE_HERO, DECISIONS, EVIDENCE, IMPORT_STAGES,
-  KNOWN, QUERY_FLOW, RAG_ROOT,
+  KNOWN, QUERY_FLOW, RAG_AI_BOUNDARY, RAG_CONSTRAINTS, RAG_EVOLUTION, RAG_ROOT,
 } from '../data/rag';
 import { PROJECTS_URL } from '../lib/site';
 
@@ -42,6 +42,14 @@ export default function Case() {
             <a href={RAG_ROOT} target="_blank" rel="noopener">self / public/knowledge-base ↗</a>
             <span>{CASE_HERO.meta}</span>
           </p>
+          <dl className="spec">
+            {RAG_CONSTRAINTS.map((c) => (
+              <div key={c.key}>
+                <dt>{c.key}</dt>
+                <dd>{c.val}</dd>
+              </div>
+            ))}
+          </dl>
         </section>
 
         <Workbench onHoverRef={setHoverRef} />
@@ -69,6 +77,16 @@ export default function Case() {
           <div className="infra">
             <span className="infra__label">两边共用的基础设施</span>
             <ul>{BOUNDARY.infra.map((x) => <li key={x}>{x}</li>)}</ul>
+          </div>
+          <h3 className="subhead" style={{ marginTop: 32 }}>概率层与确定性层的切分</h3>
+          <div className="boundary">
+            {RAG_AI_BOUNDARY.map((item) => (
+              <div className={`boundary__card${item.focus ? ' boundary__card--focus' : ''}`} key={item.title}>
+                <p className="boundary__tag">{item.tag}</p>
+                <h3>{item.title}</h3>
+                <p>{item.text}</p>
+              </div>
+            ))}
           </div>
         </section>
 
@@ -167,13 +185,22 @@ export default function Case() {
 
         <section className="section" id="known">
           <div className="section__head">
-            <p className="kicker">06 / KNOWN GAPS</p>
-            <h2>还没对齐的地方</h2>
-            <p className="section__intro">写下来，是为了不把它藏起来。</p>
+            <p className="kicker">06 / LIMITS & EVOLUTION</p>
+            <h2>还没对齐的地方与演进</h2>
+            <p className="section__intro">写下来，是为了不把局限藏起来，也标清进生产前先补什么。</p>
           </div>
           <ul className="log">
             {KNOWN.map((k) => <li className="log__item" key={k.title}><b>{k.title}</b>：{k.text}</li>)}
           </ul>
+          <h3 className="subhead" style={{ marginTop: 32 }}>演进视角 · 进生产前先补什么</h3>
+          <dl className="spec">
+            {RAG_EVOLUTION.map((e) => (
+              <div key={e.key}>
+                <dt>{e.key}</dt>
+                <dd>{e.val}</dd>
+              </div>
+            ))}
+          </dl>
         </section>
       </main>
       <Footer left="罗富麟 · 02 项目拆解 / knowledge-base" back={{ label: '← 返回项目拆解目录', href: PROJECTS_URL }} />
