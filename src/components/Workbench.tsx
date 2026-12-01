@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
 import { CONNECTIONS, GUIDED_PATHS, SYSTEM_NODES, type SystemNode } from '../data/rag';
+import { revealElementOnMobile } from '../lib/dom';
 
 function centerOf(node: SystemNode) {
   return { x: node.x + node.w / 2, y: node.y + node.h / 2 };
@@ -192,10 +193,7 @@ export default function Workbench({ onHoverRef }: { onHoverRef: (ref: string | n
       setSelection({ selectedId: id, explore });
       if (explore) writeNodeLink(id);
     }
-    if (reveal && window.matchMedia('(max-width: 980px)').matches) {
-      const el = document.getElementById('node-inspector');
-      window.requestAnimationFrame(() => el?.scrollIntoView({ block: 'start', behavior: 'smooth' }));
-    }
+    if (reveal) revealElementOnMobile('node-inspector', 'start');
   }
 
   function toggleExplore() {

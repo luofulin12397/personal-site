@@ -1,4 +1,4 @@
-/* 顶栏、页脚、按钮、编辑式横行：两层共用 */
+/* 顶栏、页脚、按钮、编辑式横行：三个分区共用 */
 
 .masthead {
   position: sticky;
@@ -34,14 +34,14 @@
   align-items: center;
   gap: 7px;
   padding: 0 12px;
-  min-height: 34px;
+  min-height: 36px;
   color: var(--muted);
   border-right: 1px solid var(--line-2);
   white-space: nowrap;
-  transition: color 160ms ease-out, background 160ms ease-out;
+  transition: color 160ms ease-out, background-color 160ms ease-out;
 }
 .branches a:last-child { border-right: 0; }
-.branches__no { color: var(--muted-2); }
+.branches__no { color: var(--muted-2); font-variant-numeric: tabular-nums; }
 .branches a:not(.is-current):hover { color: var(--signal); background: rgba(210, 243, 67, 0.06); }
 .branches a.is-current { background: var(--signal); color: var(--signal-ink); font-weight: 700; }
 .branches a.is-current .branches__no { color: var(--signal-ink); opacity: 0.62; }
@@ -144,23 +144,28 @@
   min-height: 44px;
   color: var(--paper);
   font-size: 14px;
-  border-bottom: 1px solid var(--line-2);
+  text-decoration: underline;
+  text-decoration-color: var(--line-2);
+  text-underline-offset: 6px;
+  text-decoration-thickness: 1px;
+  transition: color 160ms ease-out, text-decoration-color 160ms ease-out;
 }
-.text-action:hover { color: var(--signal); border-color: var(--signal); }
+.text-action:hover { color: var(--signal); text-decoration-color: var(--signal); }
 
 /* 编号事实条 */
 .facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-top: var(--rule); border-bottom: var(--rule); }
 .facts > div {
   min-width: 0;
-  padding: 16px 14px 16px 0;
+  padding: 14px 14px 14px 14px;
   border-right: var(--rule);
 }
+.facts > div:first-child { padding-left: 0; }
 .facts > div:last-child { border-right: 0; }
-.facts > div:nth-child(2n) { padding-left: 14px; }
 .facts dt { font-size: 12px; color: var(--muted-2); letter-spacing: 0.04em; }
 .facts dd {
   font-family: var(--font-mono);
-  font-size: 30px;
+  font-variant-numeric: tabular-nums;
+  font-size: 28px;
   font-weight: 700;
   line-height: 1.2;
   color: var(--paper);
@@ -178,6 +183,7 @@
 }
 .row__no {
   font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
   font-size: 12px;
   letter-spacing: 0.1em;
   color: var(--signal);
@@ -193,7 +199,7 @@
 .row__text { margin-top: 12px; color: var(--muted); font-size: 14px; line-height: 1.8; max-width: 68ch; }
 .row__fail { margin-top: 12px; color: var(--signal-dim); font-size: 13px; line-height: 1.75; max-width: 68ch; }
 
-.spec { margin-top: 16px; border-top: var(--rule); }
+.spec { margin-top: 16px; max-width: 74ch; border-top: var(--rule); }
 .spec > div {
   display: grid;
   grid-template-columns: 64px minmax(0, 1fr);
@@ -212,6 +218,7 @@
 }
 
 @media (max-width: 760px) {
+  :root { --header-offset: 132px; }
   /* 顶栏两行：品牌 + GitHub 在上，站点分区切换器占满下一行，始终可见 */
   .masthead__in {
     grid-template-columns: minmax(0, 1fr) auto;
@@ -221,7 +228,6 @@
     gap: 10px;
   }
   .brand { grid-column: 1; grid-row: 1; min-height: 44px; }
-  .nav { display: none; }
   .masthead__repo { grid-column: 2; grid-row: 1; min-height: 44px; }
   .branches { grid-column: 1 / -1; grid-row: 2; width: 100%; }
   .branches a { flex: 1; justify-content: center; min-height: 44px; }
@@ -232,7 +238,7 @@
   .row__no { padding-top: 0; }
   .spec > div { grid-template-columns: 52px minmax(0, 1fr); gap: 10px; }
   .facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .facts > div:nth-child(2n) { border-right: 0; padding-left: 0; }
+  .facts > div:nth-child(odd) { padding-left: 0; }
+  .facts > div:nth-child(even) { border-right: 0; padding-left: 14px; }
   .facts > div:nth-child(-n+2) { border-bottom: var(--rule); }
 }
-@media (max-width: 760px) { html { scroll-padding-top: 124px; } }

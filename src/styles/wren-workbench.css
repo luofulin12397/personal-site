@@ -1,0 +1,403 @@
+/* ---------- 工作台：三泳道系统剖面 + 右侧函数源码注解 Inspector ---------- */
+.wren-workbench-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 22px;
+}
+
+.wren-workbench-links .mode-toggle {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* 注意：Vite 构建会将共享 case.css 排在页面专有 CSS 之后，
+   必须使用复合选择器确保覆盖 .workbench__grid 的 stretch 与列宽 */
+.wren-case .workbench__grid.wren-workbench-grid {
+  align-items: start;
+}
+
+.wren-case .wren-map,
+.wren-case .wren-inspector {
+  align-self: start;
+}
+
+.wren-case .wren-inspector .inspector__body {
+  flex: 0 0 auto;
+  min-width: 0;
+  padding: 18px 20px 22px;
+}
+
+@media (min-width: 981px) {
+  .wren-case .workbench__grid.wren-workbench-grid {
+    grid-template-columns: minmax(0, 1.04fr) minmax(0, 1fr);
+  }
+
+  .wren-case .wren-workbench-grid .wren-map,
+  .wren-case .wren-workbench-grid .wren-inspector {
+    position: sticky;
+    top: 84px;
+  }
+}
+
+.wren-lanes {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: clamp(16px, 2.2vw, 22px);
+}
+
+.wren-lane {
+  padding-bottom: 20px;
+  border-bottom: var(--rule);
+  scroll-margin-top: 96px;
+}
+
+.wren-lane:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.wren-lane__head {
+  margin-bottom: 12px;
+}
+
+.wren-lane__kicker {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  color: var(--signal);
+}
+
+.wren-lane__head h3 {
+  margin-top: 4px;
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--paper);
+}
+
+.wren-lane__head p {
+  margin-top: 4px;
+  font-size: 13px;
+  line-height: 1.65;
+  color: var(--muted);
+}
+
+.wren-lane__nodes {
+  display: grid;
+  gap: 12px 24px;
+}
+
+.wren-lane__nodes--build {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.wren-lane__nodes--query {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.wren-lane__nodes--runtime {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.wren-node-cell {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  min-width: 0;
+}
+
+.wren-node {
+  flex: 1;
+  position: relative;
+  min-width: 0;
+  min-height: 84px;
+  padding: 11px 12px;
+  border: 1px solid var(--line-2);
+  background: var(--surface-2);
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 6px;
+  transition: border-color 160ms ease-out, background-color 160ms ease-out, box-shadow 160ms ease-out;
+}
+
+.wren-node:hover {
+  border-color: var(--wire);
+}
+
+.wren-node.is-optional:not(.is-selected) {
+  border-style: dashed;
+  background: var(--surface);
+}
+
+.wren-node.is-gate:not(.is-selected) {
+  border-color: var(--signal-dim);
+}
+
+.wren-node.is-selected {
+  border-color: var(--signal);
+  background: #1b2f18;
+  box-shadow: 4px 4px 0 rgba(210, 243, 67, 0.16);
+}
+
+.wren-node.is-selected .node__corner {
+  opacity: 1;
+}
+
+.wren-node__stage {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.3;
+  letter-spacing: 0.04em;
+  color: var(--muted-2);
+}
+
+.wren-node.is-selected .wren-node__stage,
+.wren-node.is-selected strong {
+  color: var(--signal);
+}
+
+.wren-node strong {
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.4;
+  color: var(--paper);
+}
+
+.wren-node__sub {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.3;
+  color: var(--muted-2);
+  overflow-wrap: anywhere;
+}
+
+.wren-arrow {
+  position: absolute;
+  right: -18px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 12px;
+  text-align: center;
+  pointer-events: none;
+  font-family: var(--font-mono);
+  font-size: 14px;
+  color: var(--signal);
+}
+
+@media (min-width: 1101px) {
+  .wren-lane__nodes--build .wren-node-cell:nth-child(3n) .wren-arrow,
+  .wren-lane__nodes--query .wren-node-cell:nth-child(3n) .wren-arrow {
+    display: none;
+  }
+}
+
+@media (min-width: 761px) and (max-width: 1100px) {
+  .wren-lane__nodes--build .wren-node-cell:nth-child(2n) .wren-arrow,
+  .wren-lane__nodes--query .wren-node-cell:nth-child(2n) .wren-arrow {
+    display: none;
+  }
+}
+
+.wren-arrow--optional {
+  color: var(--muted-2);
+}
+
+/* ---------- 右侧 Inspector：I/O 摘要 + 分块函数源码与中文注解 ---------- */
+.wren-io {
+  margin: 16px 0 0;
+  border: 1px solid var(--line-2);
+  background: var(--bg);
+}
+
+.wren-io__row {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr);
+  gap: 10px;
+  align-items: start;
+  padding: 9px 12px;
+  border-bottom: var(--rule);
+}
+
+.wren-io__row:last-child {
+  border-bottom: 0;
+}
+
+.wren-io__row--guard {
+  background: rgba(210, 243, 67, 0.05);
+  border-left: 2px solid var(--signal);
+}
+
+.wren-io__tag {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--muted-2);
+  padding-top: 2px;
+}
+
+.wren-io__tag--out {
+  color: var(--paper);
+}
+
+.wren-io__tag--guard {
+  color: var(--signal);
+}
+
+.wren-io__row dd {
+  margin: 0;
+  min-width: 0;
+  font-size: 13px;
+  line-height: 1.65;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.wren-io__row dd code {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--paper-2);
+  font-size: 12px;
+}
+
+.wren-anno-section {
+  margin-top: 18px;
+  min-width: 0;
+}
+
+.wren-anno-section__title {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  color: var(--signal);
+  margin-bottom: 10px;
+}
+
+.wren-anno-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.wren-anno {
+  border: 1px solid var(--line-2);
+  background: var(--surface-2);
+  min-width: 0;
+}
+
+.wren-anno__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+  padding: 8px 12px;
+  border-bottom: var(--rule);
+  background: var(--surface);
+}
+
+.wren-anno__fn {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+
+.wren-anno__no {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--signal);
+  flex: none;
+}
+
+.wren-anno__fn code {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--paper);
+  overflow-wrap: anywhere;
+}
+
+.wren-anno__loc {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--signal);
+  border-bottom: 1px solid var(--line-2);
+  white-space: nowrap;
+}
+
+.wren-anno__loc:hover {
+  border-color: var(--signal);
+}
+
+.wren-anno__code {
+  margin: 0;
+  padding: 10px 0;
+  background: var(--bg);
+  border-bottom: var(--rule);
+  max-width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
+  font: 12px / 1.65 var(--font-mono);
+  color: var(--paper-2);
+}
+
+.wren-anno__code code {
+  display: block;
+  min-width: max-content;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+}
+
+.wren-anno__line {
+  display: block;
+  padding: 0 12px;
+  border-left: 2px solid transparent;
+  white-space: pre;
+}
+
+.wren-anno__line.is-hl {
+  border-left-color: var(--signal);
+  background: rgba(210, 243, 67, 0.08);
+  color: var(--paper);
+}
+
+.wren-anno__note {
+  margin: 0;
+  padding: 10px 12px 11px;
+  font-size: 13px;
+  line-height: 1.72;
+  color: var(--muted);
+  border-left: 2px solid var(--signal-dim);
+}
+
+.wren-case .wren-inspector__summary {
+  margin-top: 16px;
+}
+
+.wren-inspector__links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 20px;
+  margin-top: 12px;
+}
+

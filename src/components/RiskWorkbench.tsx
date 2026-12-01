@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useState, type CSSProperties, type KeyboardEvent } from 'react';
 import { RISK_NODES } from '../data/risk';
+import { MQ } from '../lib/dom';
 
 type Node = (typeof RISK_NODES)[number];
 type NodeId = Node['id'];
@@ -85,7 +86,7 @@ export default function RiskWorkbench() {
     let next: Node | undefined;
     if (e.key === 'Home') next = RISK_NODES[0];
     else if (e.key === 'End') next = RISK_NODES[RISK_NODES.length - 1];
-    else if (window.matchMedia('(max-width: 760px)').matches) {
+    else if (window.matchMedia(MQ.compact).matches) {
       if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
       const index = RISK_NODES.findIndex((node) => node.id === id);
       next = RISK_NODES[index + (e.key === 'ArrowUp' ? -1 : 1)];
@@ -140,9 +141,9 @@ export default function RiskWorkbench() {
                   {id === nodeId && (
                     <div className="risk-guided-detail" aria-live="polite">
                       <p>{node.detail}</p>
-                      <a className="text-action" href={node.href}>查看源码</a>
+                      <a className="text-action" href={node.href} target="_blank" rel="noopener">查看源码 <span aria-hidden="true">↗</span></a>
                       {node.id === 'decision' && DECISION_CODE}
-                      <a className="text-action" href={`?node=${node.id}`}>节点直达链接</a>
+                      <a className="text-action" href={`?node=${node.id}`}>节点直达链接 <span aria-hidden="true">→</span></a>
                     </div>
                   )}
                 </div>
@@ -194,10 +195,10 @@ export default function RiskWorkbench() {
             <p className="inspector__desc">{selected.detail}</p>
           </div>
           <div className="risk-inspector-links">
-            <a className="text-action" href={selected.href}>查看源码 <span aria-hidden="true">↗</span></a>
+            <a className="text-action" href={selected.href} target="_blank" rel="noopener">查看源码 <span aria-hidden="true">↗</span></a>
             {id === 'decision' && DECISION_CODE}
-            {'related' in selected && <a className="text-action" href={selected.related}>查看建案条件 <span aria-hidden="true">↗</span></a>}
-            <a className="text-action" href={`?node=${id}`}>节点直达链接 <span aria-hidden="true">↗</span></a>
+            {'related' in selected && <a className="text-action" href={selected.related} target="_blank" rel="noopener">查看建案条件 <span aria-hidden="true">↗</span></a>}
+            <a className="text-action" href={`?node=${id}`}>节点直达链接 <span aria-hidden="true">→</span></a>
           </div>
         </aside>
       </div>

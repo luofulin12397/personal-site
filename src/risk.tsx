@@ -32,7 +32,7 @@ createRoot(document.getElementById('root')!).render(
         <p className="section__intro">一笔医保结算触发极高风险规则，模型却给低分。系统会放行，还是拒绝？沿着这笔示例请求，看规则、模型和人分别在哪一步做决定。</p>
         <div className="risk-actions">
           <a className="primary-action" href="#pipeline">跟着一笔医保结算走</a>
-          <a className="text-action" href={RISK_REPO}>查看项目源码</a>
+          <a className="text-action" href={RISK_REPO} target="_blank" rel="noopener">查看项目源码 <span aria-hidden="true">↗</span></a>
         </div>
       </header>
 
@@ -52,7 +52,7 @@ createRoot(document.getElementById('root')!).render(
             <p>保留事件、特征、规则、评估与案件等抽象，以及检查请求到决策响应的契约。这里只拆教学系统，不把演示数据当成真实医疗效果。</p>
           </article>
         </div>
-        <p className="risk-source"><a className="text-action" href={RISK_EVIDENCE.boundary}>核对项目的复用与重写范围</a></p>
+        <p className="risk-source"><a className="text-action" href={RISK_EVIDENCE.boundary} target="_blank" rel="noopener">核对项目的复用与重写范围 <span aria-hidden="true">↗</span></a></p>
       </section>
 
       <RiskWorkbench />
@@ -76,7 +76,7 @@ createRoot(document.getElementById('root')!).render(
               <div><dt>为什么不只改规则分</dt><dd>低模型分仍可能把融合分拉到拒绝线以下。否决是在约束最终动作，不是在给模型打分加一个权重。</dd></div>
               <div><dt>代价与适用边界</dt><dd>配置错的高风险规则也会强制拒绝，低模型分不能纠偏，自动拒绝的案件也不进待审队列。如果某条规则的证据只够提示风险，就不应把它当硬否决；需要的是人工复核，而不是调高或调低融合权重。</dd></div>
             </dl>
-            <a className="text-action" href={RISK_EVIDENCE.veto}>核对完整决策函数中的融合与否决</a>
+            <a className="text-action" href={RISK_EVIDENCE.veto} target="_blank" rel="noopener">核对完整决策函数中的融合与否决 <span aria-hidden="true">↗</span></a>
           </div>
         </div>
       </section>
@@ -90,7 +90,7 @@ createRoot(document.getElementById('root')!).render(
         <dl className="risk-tradeoff">
           <div>
             <dt>已知局限：推理失败不等于只走规则</dt>
-            <dd>模型没加载时只用规则分；已加载但推理报错时，当前实现返回零概率且仍标记为已加载。如果仍满足融合条件，这个零分就可能拉低最终分。<a className="text-action" href={RISK_EVIDENCE.modelFailure}>核对失败分支</a></dd>
+            <dd>模型没加载时只用规则分；已加载但推理报错时，当前实现返回零概率且仍标记为已加载。如果仍满足融合条件，这个零分就可能拉低最终分。<a className="text-action" href={RISK_EVIDENCE.modelFailure} target="_blank" rel="noopener">核对失败分支 <span aria-hidden="true">↗</span></a></dd>
           </div>
           <div>
             <dt>未验证：真实医保业务效果</dt>

@@ -47,7 +47,7 @@ button.risk-node__tile:hover { border-color: var(--signal); }
 .risk-details { display: none; }
 .risk-inspector-links { display: flex; flex-wrap: wrap; gap: 8px 18px; padding: 0 20px 20px; }
 
-@media (min-width: 1101px) {
+@media (min-width: 981px) {
   .risk-workbench .inspector { position: sticky; top: 84px; }
 }
 

@@ -19,6 +19,7 @@ import { PROJECTS_URL, site } from './lib/site';
 import './styles/tokens.css';
 import './styles/shell.css';
 import './styles/case.css';
+import './styles/wren-workbench.css';
 import './styles/wren.css';
 
 const NAV = [

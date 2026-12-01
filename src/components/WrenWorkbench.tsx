@@ -1,5 +1,6 @@
 import { useEffect, useState, type KeyboardEvent } from 'react';
 import { WREN_GUIDED, WREN_NODES, WREN_VIEWS, type WrenCodeAnnotation, type WrenNode } from '../data/wren';
+import { MQ, revealElementOnMobile } from '../lib/dom';
 import { site } from '../lib/site';
 
 const NODES = new Map(WREN_NODES.map((node) => [node.id, node]));
@@ -37,10 +38,10 @@ function writeSelection(node: WrenNode) {
 }
 
 function useCompactWorkbench() {
-  const [compact, setCompact] = useState(() => window.matchMedia('(max-width: 760px)').matches);
+  const [compact, setCompact] = useState(() => window.matchMedia(MQ.compact).matches);
 
   useEffect(() => {
-    const media = window.matchMedia('(max-width: 760px)');
+    const media = window.matchMedia(MQ.compact);
     const sync = () => setCompact(media.matches);
     sync();
     media.addEventListener('change', sync);
@@ -190,11 +191,8 @@ export default function WrenWorkbench() {
     if (!next) return;
     setSelectedId(id);
     writeSelection(next);
-    if (revealInspector && window.matchMedia('(max-width: 980px)').matches) {
-      const targetId = compact ? `wren-inspector-inline-${id}` : 'wren-inspector';
-      window.requestAnimationFrame(() => {
-        document.getElementById(targetId)?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-      });
+    if (revealInspector) {
+      revealElementOnMobile(compact ? `wren-inspector-inline-${id}` : 'wren-inspector', 'nearest');
     }
   }
 

@@ -191,11 +191,16 @@ async function auditLayout(page, name, prefix) {
         }
       });
 
-      /* 信号色实心块：排除 12px 品牌方标这类图形标记，只数 ≥20×20 的面。 */
+      /* 信号色实心块：动态读取 --signal，排除 12px 品牌方标这类图形标记，只数 ≥20×20 的面。 */
+      const probe = document.createElement('span');
+      probe.style.backgroundColor = 'var(--signal)';
+      document.body.appendChild(probe);
+      const signalRgb = getComputedStyle(probe).backgroundColor;
+      probe.remove();
       const signal = [];
       for (const el of document.querySelectorAll('body *')) {
         if (el.closest('svg')) continue;
-        if (getComputedStyle(el).backgroundColor !== 'rgb(210, 243, 67)') continue;
+        if (getComputedStyle(el).backgroundColor !== signalRgb) continue;
         if (!visible(el)) continue;
         const r = el.getBoundingClientRect();
         if (r.width < 20 || r.height < 20) continue;
@@ -216,7 +221,8 @@ async function auditLayout(page, name, prefix) {
       if (primaryToDir !== 1) out.push(`home: ${primaryToDir} primary buttons to /projects/ (want 1)`);
 
       for (const cp of casePaths) {
-        const n = paths.filter((p) => p === norm(cp)).length;
+        const expected = norm(new URL(prefix + cp, location.href).pathname);
+        const n = paths.filter((p) => p === expected).length;
         if (n > 1) out.push(`home: case ${cp} has ${n} entries (max 1)`);
       }
 
@@ -257,7 +263,7 @@ async function shoot(page, name, selector, dir) {
     page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
     await page.goto(BASE + spec.url, { waitUntil: 'networkidle0', timeout: 30000 });
     await page.evaluate(() => document.fonts.ready);
-    await new Promise((r) => setTimeout(r, 2600)); // 等终端打字结束
+    await new Promise((r) => setTimeout(r, spec.name === 'home' ? 2600 : 120)); // 仅首页有终端打字动画
 
     const m = await measure(page);
     console.log(`\n=== ${spec.name} (${spec.url}) 1440px ===`);
@@ -313,7 +319,8 @@ async function shoot(page, name, selector, dir) {
     const mobErrors = [];
     mob.on('pageerror', (e) => mobErrors.push(e.message));
     await mob.goto(BASE + spec.url, { waitUntil: 'networkidle0', timeout: 30000 });
-    await new Promise((r) => setTimeout(r, 2600));
+    await mob.evaluate(() => document.fonts.ready);
+    await new Promise((r) => setTimeout(r, spec.name === 'home' ? 2600 : 120));
     const mm = await measure(mob);
     console.log(`--- ${spec.name} 390px --- scrollWidth ${mm.scrollWidth} / ${mm.clientWidth} -> ${mm.scrollWidth > mm.clientWidth ? 'OVERFLOW' : 'ok'}`);
     if (mm.scrollWidth > mm.clientWidth) problems.push(`${spec.name} mobile: horizontal overflow`);

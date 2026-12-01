@@ -1,7 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Footer, Masthead, SkipLink } from './components/Shell';
-import { PROJECTS } from './data/home';
+import { CASE_PROJECTS } from './data/home';
 import { HOME_URL } from './lib/site';
 import './styles/tokens.css';
 import './styles/shell.css';
@@ -23,7 +23,7 @@ createRoot(document.getElementById('root')!).render(
           <h2 id="case-list">案例目录</h2>
         </div>
         <ul>
-          {PROJECTS.map(({ name, lang, desc, caseHref }) => caseHref ? (
+          {CASE_PROJECTS.map(({ name, lang, desc, caseHref }) => (
             <li className="proj__item" key={caseHref}>
               <div>
                 <h3><a className="proj__name" href={caseHref}>{name}<span className="arrow" aria-hidden="true">→</span></a></h3>
@@ -31,7 +31,7 @@ createRoot(document.getElementById('root')!).render(
               </div>
               <p className="proj__desc">{desc}</p>
             </li>
-          ) : null)}
+          ))}
         </ul>
       </section>
     </main>

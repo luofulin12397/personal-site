@@ -1,6 +1,12 @@
-import { useEffect, useRef, useState } from 'react';
+import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { COMMANDS, GH, REPOS, SCROLL_TARGETS, STACK, TOPICS } from '../data/home';
+import { prefersReducedMotion, scrollIntoViewSmooth } from '../lib/dom';
 import { CASE_URL, PROJECTS_URL } from '../lib/site';
+
+export type TerminalHandle = {
+  run: (cmd: string) => void;
+  armLive: () => void;
+};
 
 type Line = { text: string; kind: 'cmd' | 'out' | 'head' | 'err' };
 type Resolved =
@@ -10,7 +16,7 @@ type Resolved =
   | { kind: 'clear' }
   | { kind: 'github' }
   | { kind: 'repo'; name: string }
-  | { kind: 'page'; href: string }
+  | { kind: 'page'; href: string; label: string }
   | { kind: 'scroll'; target: string };
 
 function resolve(raw: string): Resolved {
@@ -43,8 +49,8 @@ function resolve(raw: string): Resolved {
   if (open) {
     const where = open[1].replace(/\/$/, '');
     if (where === 'github' || where === 'repo') return { kind: 'github' };
-    if (where === 'case') return { kind: 'page', href: PROJECTS_URL };
-    if (where === 'rag') return { kind: 'page', href: CASE_URL };
+    if (where === 'case') return { kind: 'page', href: PROJECTS_URL, label: '02 项目拆解目录' };
+    if (where === 'rag') return { kind: 'page', href: CASE_URL, label: '02 项目拆解（knowledge-base）' };
     if (REPOS[where]) return { kind: 'repo', name: where };
     if (SCROLL_TARGETS[where]) return { kind: 'scroll', target: SCROLL_TARGETS[where] };
     return { kind: 'error', message: `open: 打不开 ${where}。试试 github / case / ${Object.keys(REPOS).join(' / ')}` };
@@ -73,10 +79,11 @@ const STATIC_LINES: Line[] = [
   { text: '输入 help 看还能做什么。', kind: 'out' },
 ];
 
-export default function Terminal() {
+const Terminal = forwardRef<TerminalHandle>(function Terminal(_, ref) {
   const [lines, setLines] = useState<Line[]>(STATIC_LINES);
   const [value, setValue] = useState('');
   const [typing, setTyping] = useState('');
+  const [live, setLive] = useState(false);
   const history = useRef<string[]>([]);
   const cursor = useRef(-1);
   const interacted = useRef(false);
@@ -90,8 +97,7 @@ export default function Terminal() {
 
   // 开场：把静态行替换成逐字敲出来的。减少动效时直接显示。
   useEffect(() => {
-    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (reduce) return;
+    if (prefersReducedMotion()) return;
     const script: Array<{ cmd: string; outs: string[] }> = [
       { cmd: 'whoami', outs: [COMMANDS.whoami()[0]] },
       { cmd: 'ls', outs: [COMMANDS.ls()[0]] },
@@ -133,6 +139,7 @@ export default function Terminal() {
     const cmd = raw.trim();
     if (!cmd) return;
     interacted.current = true;
+    setLive(true);
     setTyping('');
     history.current.push(cmd);
     cursor.current = history.current.length;
@@ -156,12 +163,11 @@ export default function Terminal() {
         window.open(REPOS[res.name], '_blank', 'noopener');
         return;
       case 'page':
-        push([{ text: '正在进入 02 项目拆解（knowledge-base）', kind: 'out' }]);
+        push([{ text: `正在进入 ${res.label}`, kind: 'out' }]);
         window.location.href = res.href;
         return;
       case 'scroll': {
-        const el = document.querySelector(res.target);
-        el?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+        scrollIntoViewSmooth(document.querySelector(res.target), 'start');
         push([{ text: `跳到 ${res.target}`, kind: 'out' }]);
         return;
       }
@@ -173,13 +179,19 @@ export default function Terminal() {
     }
   }
 
+  useImperativeHandle(ref, () => ({
+    run,
+    armLive: () => setLive(true),
+  }));
+
   function complete() {
-    const v = value.trim().toLowerCase();
-    if (!v) return;
+    if (!value.trim()) return;
+    const v = value.trimStart().toLowerCase();
     interacted.current = true;
+    setLive(true);
     setTyping('');
     const pool = [
-      ...Object.keys(COMMANDS).filter((k) => !k.includes(' ')),
+      ...Object.keys(COMMANDS),
       'clear', 'open github', 'open case', 'open rag',
       ...Object.keys(REPOS).map((r) => `open ${r}`),
       ...Object.keys(SCROLL_TARGETS).map((k) => `open ${k}`),
@@ -203,7 +215,7 @@ export default function Terminal() {
       e.preventDefault();
       cursor.current = Math.min(history.current.length, cursor.current + 1);
       setValue(history.current[cursor.current] ?? '');
-    } else if (e.key === 'Tab') {
+    } else if (e.key === 'Tab' && !e.shiftKey && value.trim().length > 0) {
       e.preventDefault();
       complete();
     } else if (e.key === 'Escape') {
@@ -221,34 +233,38 @@ export default function Terminal() {
       inputRef.current?.focus();
     }}>
       <div className="term__bar">
-        <span className="term__title">zsh — interactive</span>
-        <span className="term__hint">能敲命令，<kbd>help</kbd> 看有哪些</span>
+        <span className="term__title" translate="no">zsh — interactive</span>
+        <span className="term__hint">能敲命令，<kbd translate="no">help</kbd> 看有哪些</span>
       </div>
       <div className="term__body">
-        <div className="term__log" ref={logRef} role="log" aria-live="polite" aria-label="终端输出">
+        <div className="term__log" ref={logRef} role="log" aria-live={live ? 'polite' : 'off'} aria-label="终端输出">
           {lines.map((l, i) => l.kind === 'cmd'
-            ? <p key={i}><span className="t-prompt">luo@local ~ %</span> <span className="t-cmd">{l.text}</span></p>
+            ? <p key={i}><span className="t-prompt" translate="no">luo@local ~ %</span> <span className="t-cmd">{l.text}</span></p>
             : <p key={i} className={`t-${l.kind}`}>{l.text}</p>)}
-          {typing && <p><span className="t-prompt">luo@local ~ %</span> <span className="t-cmd">{typing}</span></p>}
+          {typing && <p aria-hidden="true"><span className="t-prompt" translate="no">luo@local ~ %</span> <span className="t-cmd">{typing}</span></p>}
         </div>
         <form className="term__form" onSubmit={(e) => { e.preventDefault(); run(value); setValue(''); }} autoComplete="off">
           <label className="sr-only" htmlFor="termInput">输入命令</label>
-          <span className="term__prompt" aria-hidden="true">luo@local ~ %</span>
+          <span className="term__prompt" aria-hidden="true" translate="no">luo@local ~ %</span>
           <input
             ref={inputRef}
             className="term__input"
             id="termInput"
+            name="command"
             type="text"
             value={value}
+            onFocus={() => setLive(true)}
             onChange={(e) => setValue(e.target.value)}
             onKeyDown={onKeyDown}
-            placeholder="试试 explain perm"
+            placeholder="试试 explain perm…"
             autoComplete="off" autoCapitalize="off" autoCorrect="off" spellCheck={false}
             aria-describedby="termHint"
           />
-          <span className="sr-only" id="termHint">可用命令：help、whoami、ls、cat stack.json、cat tradeoffs.md、explain perm|hyde|rrf|plan|milvus、open、clear。上下方向键翻历史，Tab 补全。</span>
+          <span className="sr-only" id="termHint">可用命令：help、whoami、ls、cat stack.json、cat tradeoffs.md、explain perm|hyde|rrf|plan|milvus、open、clear。上下方向键翻历史，输入后按 Tab 补全。</span>
         </form>
       </div>
     </div>
   );
-}
+});
+
+export default Terminal;
